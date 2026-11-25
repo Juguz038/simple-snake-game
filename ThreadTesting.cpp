@@ -4,6 +4,8 @@
 #include <cstdlib>
 using namespace std;
 
+// ok right now i need to work on the input movement
+
 const int GLOBALHEIGHT = 10;
 const int GLOBALWIDTH = 10;
 bool snakeMatrix[GLOBALWIDTH][GLOBALHEIGHT];
@@ -46,7 +48,7 @@ struct Snake {
 			current = current->link;
 		}
 
-		Node* part;
+		Node* part = new Node(-1,-1);
 
 		switch (current->direction) {
 		case 'n':
@@ -102,16 +104,42 @@ struct Snake {
 
 		while (current != nullptr) {
 			count++;
+			current = current->link;
 		}
 
 		return count;
+	}
+
+	bool checkCollition() {
+		//idk why -3 change it later
+		if (this->head->x < 0 || this->head->x >= GLOBALWIDTH-3) {
+			return true;
+		}
+		else if (this->head->y < 0 || this->head->y >= GLOBALHEIGHT-3) {
+			return true;
+		}
+
+		if (this->lenght() == 1) {
+			return false;
+		}
+
+		Node* current = this->head;
+		current = current->link;
+
+		while (current != nullptr) {
+			if (this->head->x == current->x || this->head->y == current->y) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 };
 
 struct Fruit {
 	int x;
 	int y;
-	bool state;
+	bool state; //true is alive
 
 	Fruit() {
 		this->spawn();
@@ -144,16 +172,18 @@ struct Board {
 	Board() {
 		fruit.spawn();
 
-		for (int i = 0; i < GLOBALWIDTH; i++) {
-			for (int j = 0; j < GLOBALHEIGHT; j++) {
-				if (snakeMatrix[i][j]) {
-					boardMatrix[i][j] = 'O';
+		// for some reason in the next fruit, fruit is reversed, idk
+
+		for (int i = 0; i < GLOBALHEIGHT; i++) {
+			for (int j = 0; j < GLOBALWIDTH; j++) {
+				if (snakeMatrix[j][i]) {
+					boardMatrix[j][i] = 'O';
 				}
-				else if (fruit.x == i && fruit.y == j) {
-					boardMatrix[i][j] = '*';
+				else if (fruit.x == j && fruit.y == i) {
+					boardMatrix[j][i] = '*';
 				}
 				else {
-					boardMatrix[i][j] = '#';
+					boardMatrix[j][i] = '#';
 				}
 			}
 		}
@@ -163,16 +193,25 @@ struct Board {
 		// update just updates the game matrix to the current  states
 		for (int i = 0; i < GLOBALWIDTH; i++) {
 			for (int j = 0; j < GLOBALHEIGHT; j++) {
-				if (snakeMatrix[i][j]) {
-					boardMatrix[i][j] = 'O';
+				if (snakeMatrix[j][i]) {
+					boardMatrix[j][i] = 'O';
 				}
-				else if (fruit.x == i && fruit.y == j) {
-					boardMatrix[i][j] = '*';
+				else if (fruit.x == j && fruit.y == i) {
+					boardMatrix[j][i] = '*';
 				}
 				else {
-					boardMatrix[i][j] = '#';
+					boardMatrix[j][i] = '#';
 				}
 			}
+		}
+	}
+
+	void print() {
+		for (int i = 0; i < GLOBALHEIGHT; i++) {
+			for (int j = 0; j < GLOBALWIDTH; j++) {
+				cout << boardMatrix[j][i];
+			}
+			cout << endl;
 		}
 	}
 };
@@ -188,27 +227,42 @@ struct Ui {
 struct Game {
 	Board board;
 	Ui ui;
+	bool isGoing{ true };
 
 	void tick() {
+		if (board.snake.dead) this->isGoing = false;
+		if (!board.fruit.state) board.fruit.spawn();
+		if (board.snake.checkCollition()) board.snake.kill();
+	
+		if (board.snake.head->x == board.fruit.x && board.snake.head->y == board.fruit.y) {
+			cout << "collision" << endl;
+			board.snake.grow();
+			board.fruit.die();
+		}
 
+		board.snake.move();
+		board.update();
+		board.print();
+		cout << "snake (" << board.snake.head->x+1 << ", " << board.snake.head->y+1 << ")" << endl;
+		cout << "fruit (" << board.fruit.x+1 << ", " << board.fruit.y+1 << ")" << endl;
+		cout << endl;
 	}
 
 	void print() {
-
+		board.print();
 	}
 
-	void act() {
-
-	}
 };
 
 void game_logic() {
-
+	Game game;
+	while (game.isGoing) {
+		game.tick();
+		this_thread::sleep_for(chrono::seconds(2));
+	}
 }
 
 int main() {
-	Board boardTest;
-
 	thread gl(game_logic);
 
 	if (gl.joinable()) {
