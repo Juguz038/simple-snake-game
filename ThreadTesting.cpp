@@ -2,17 +2,19 @@
 #include <thread>
 #include <chrono>
 #include <cstdlib>
+#include <conio.h>
 using namespace std;
 
-// ok right now i need to work on the input movement
-
 const int GLOBALHEIGHT = 10;
-const int GLOBALWIDTH = 10;
+const int GLOBALWIDTH = 30;
 bool snakeMatrix[GLOBALWIDTH][GLOBALHEIGHT];
 // auto initialized at flase because for some reason
 // everything global works like it should
 
 void updateSnake(int x, int y, bool state) {
+	if (x < 0 || x >= GLOBALWIDTH || y < 0 || y >= GLOBALHEIGHT) {
+		return;
+	}
 	snakeMatrix[x][y] = state;
 }
 
@@ -26,6 +28,9 @@ struct Node {
 		this->x = x;
 		this->y = y;
 		this->link = nullptr;
+		this->direction = 'e';
+		//if you dont initialize direction here
+		//the compiler screams at you (Scary)
 	}
 };
 
@@ -33,6 +38,9 @@ struct Snake {
 	Node* head;
 	string touch;
 	bool dead;
+	int tailX = 0;
+	int tailY = 0;
+	char tailDir = 'e';
 
 	Snake() {
 		this->head = new Node(0, 0);
@@ -42,55 +50,56 @@ struct Snake {
 	}
 
 	void grow() {
-		Node* current = this->head;
-
-		while (current->link != nullptr) {
-			current = current->link;
+		Node* tail = head;
+		while (tail->link != nullptr){
+			tail = tail->link;
 		}
 
-		Node* part = new Node(-1,-1);
-
-		switch (current->direction) {
-		case 'n':
-			part = new Node(current->x, current->y - 1);
-			break;
-		case's':
-			part = new Node(current->x, current->y + 1);
-			break;
-		case'e':
-			part = new Node(current->x - 1, current->y);
-			break;
-		case'w':
-			part = new Node(current->x + 1, current->y);
-			break;
-		}
-
-		updateSnake(part->x, part->y, true);
-		current->link = part;
+		tail->link = new Node(tailX, tailY);
+		updateSnake(tailX, tailY, true);
 	}
 
 	void move() {
-		Node* current = this->head;
-		updateSnake(current->x, current->y, false);
+		//every part needs to update
+		for (Node* lp = head; lp != nullptr; lp = lp->link) {
+			updateSnake(lp->x, lp->y, false);
+		}
 
-		while (current != nullptr) {
-			switch (current->direction) {
-			case 'n':
-				current->y++;
-				break;
-			case's':
-				current->y--;
-				break;
-			case'e':
-				current->x++;
-				break;
-			case'w':
-				current->x--;
-				break;
-			}
+		int px = head->x;
+		int py = head->y;
 
-			updateSnake(current->x, current->y, true);
-			current = current->link;
+		switch (head->direction) {
+		case 'n': 
+			head->y--; 
+			break;
+		case 's': 
+			head->y++; 
+			break;
+		case 'e': 
+			head->x++; 
+			break;
+		case 'w': 
+			head->x--; 
+			break;
+		}
+
+		//each segment moves into the previous segment part of the board
+		//this so they can follow the head and their previous parts
+
+		for (Node* curr = head->link; curr != nullptr; curr = curr->link) {
+			int tx = curr->x;
+			int ty = curr->y;
+			curr->x = px;
+			curr->y = py;
+			px = tx;
+			py = ty;
+		}
+
+		tailX = px;
+		tailY = py;
+
+		for (Node* lp = head; lp != nullptr; lp = lp->link) {
+			updateSnake(lp->x, lp->y, true);
 		}
 	}
 
@@ -111,11 +120,10 @@ struct Snake {
 	}
 
 	bool checkCollition() {
-		//idk why -3 change it later
-		if (this->head->x < 0 || this->head->x >= GLOBALWIDTH-3) {
+		if (this->head->x < 0 || this->head->x >= GLOBALWIDTH) {
 			return true;
 		}
-		else if (this->head->y < 0 || this->head->y >= GLOBALHEIGHT-3) {
+		else if (this->head->y < 0 || this->head->y >= GLOBALHEIGHT) {
 			return true;
 		}
 
@@ -127,9 +135,10 @@ struct Snake {
 		current = current->link;
 
 		while (current != nullptr) {
-			if (this->head->x == current->x || this->head->y == current->y) {
+			if (this->head->x == current->x && this->head->y == current->y) {
 				return true;
 			}
+			current = current->link;
 		}
 
 		return false;
@@ -191,8 +200,8 @@ struct Board {
 
 	void update() {
 		// update just updates the game matrix to the current  states
-		for (int i = 0; i < GLOBALWIDTH; i++) {
-			for (int j = 0; j < GLOBALHEIGHT; j++) {
+		for (int i = 0; i < GLOBALHEIGHT; i++) {
+			for (int j = 0; j < GLOBALWIDTH; j++) {
 				if (snakeMatrix[j][i]) {
 					boardMatrix[j][i] = 'O';
 				}
@@ -200,16 +209,31 @@ struct Board {
 					boardMatrix[j][i] = '*';
 				}
 				else {
-					boardMatrix[j][i] = '#';
+					boardMatrix[j][i] = ' ';
 				}
 			}
 		}
 	}
 
 	void print() {
+		for (int i = 0; i < GLOBALWIDTH+2; i++) cout << "#";
+		cout << endl;
 		for (int i = 0; i < GLOBALHEIGHT; i++) {
+			cout << "#";
 			for (int j = 0; j < GLOBALWIDTH; j++) {
 				cout << boardMatrix[j][i];
+			}
+			cout << "#";
+			cout << endl;
+		}
+		for (int i = 0; i < GLOBALWIDTH+2; i++) cout << "#";
+		cout << endl;
+	}
+
+	void debugPrint() {
+		for (int i = 0; i < GLOBALHEIGHT; i++) {
+			for (int j = 0; j < GLOBALWIDTH; j++) {
+				cout << snakeMatrix[j][i];
 			}
 			cout << endl;
 		}
@@ -219,8 +243,16 @@ struct Board {
 struct Ui {
 	int points;
 
-	void update() {
+	Ui() {
+		this->points = 0;
+	}
 
+	void update() {
+		this->points++;
+	}
+
+	void print() {
+		cout << "Points: " << points << endl;
 	}
 };
 
@@ -229,37 +261,68 @@ struct Game {
 	Ui ui;
 	bool isGoing{ true };
 
+	void takeInput() {
+		if (_kbhit()) {
+			switch (_getch()) {
+			case 'w':
+				this->board.snake.head->direction = 'n';
+				break;
+			case 'a':
+				this->board.snake.head->direction = 'w';
+				break;
+			case 's':
+				this->board.snake.head->direction = 's';
+				break;
+			case 'd':
+				this->board.snake.head->direction = 'e';
+				break;
+			}
+		}
+	}
+
 	void tick() {
-		if (board.snake.dead) this->isGoing = false;
-		if (!board.fruit.state) board.fruit.spawn();
-		if (board.snake.checkCollition()) board.snake.kill();
-	
-		if (board.snake.head->x == board.fruit.x && board.snake.head->y == board.fruit.y) {
-			cout << "collision" << endl;
-			board.snake.grow();
-			board.fruit.die();
+		if (board.snake.dead) {
+			this->isGoing = false; 
 		}
 
+		this->takeInput();
 		board.snake.move();
+
+		if (board.snake.checkCollition()) {
+			board.snake.kill();
+		}
+
+		if (!board.fruit.state) board.fruit.spawn();
+
+		if (board.snake.head->x == board.fruit.x && board.snake.head->y == board.fruit.y) {
+			board.snake.grow();
+			board.fruit.die();
+			ui.update();
+		}
+
 		board.update();
+		//board.debugPrint();
 		board.print();
-		cout << "snake (" << board.snake.head->x+1 << ", " << board.snake.head->y+1 << ")" << endl;
-		cout << "fruit (" << board.fruit.x+1 << ", " << board.fruit.y+1 << ")" << endl;
+		ui.print();
+		//cout << "snake (" << board.snake.head->x+1 << ", " << board.snake.head->y+1 << ")" << endl;
+		//cout << "fruit (" << board.fruit.x+1 << ", " << board.fruit.y+1 << ")" << endl;
 		cout << endl;
 	}
 
 	void print() {
 		board.print();
 	}
-
 };
 
 void game_logic() {
 	Game game;
 	while (game.isGoing) {
+		cout << "\033[2J\033[1;1H";
 		game.tick();
-		this_thread::sleep_for(chrono::seconds(2));
+		this_thread::sleep_for(chrono::milliseconds(300));
 	}
+	cout << "\033[2J\033[1;1H";
+	cout << "GAME OVER." << endl << endl;
 }
 
 int main() {
